@@ -27,7 +27,7 @@ export const stepName = ([n, r, w]) => w ? `${n} x (${r} min run, ${w} min walk)
 // The next step after the latest runs: up after two calm runs, back after a painful one, the same again after a hard one.
 // After two weeks or more without a run it starts lower, one step for every two weeks, unless the person chose to carry on.
 const AWAY = 14;
-const off = (last, today, back) => { const n = last && today ? Math.floor((day(iso(today)) - day(last)) / 864e5) : 0; return n >= AWAY && !(back > last) ? n : 0; };
+const off = (last, today, back) => { const n = last && today ? Math.round((day(iso(today)) - day(last)) / 864e5) : 0; return n >= AWAY && !(back > last) ? n : 0; };
 const weeksOff = n => `${Math.floor(n / 7)} weeks`;
 // The day someone chose to carry on as planned after a break. Easing back in keeps the lower step.
 export const carriedOn = p => p?.review?.gentle ? null : p?.review?.back;

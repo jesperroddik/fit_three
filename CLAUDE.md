@@ -52,6 +52,7 @@ Then open http://localhost:8000. The log is saved in that browser's `localStorag
 | `js/review.js` | Finds at most one thing to ask about, and works out the suggested week |
 | `js/route.js` | Traced routes: length, saving as text, map positions, and where the map images come from |
 | `js/stats.js` | Dates, totals, pace, lifts and how a session is described |
+| `tests/` | Tests for everything except `app.js` |
 
 Only `app.js` touches the page. Only `store.js` saves and loads. The other modules are functions and lists without page code, so they can be tested in Node. Keep it that way.
 
@@ -93,13 +94,23 @@ Rules:
 
 ## Checking a change
 
-There are no automated tests in the repo yet. Until there are:
+Run the tests with Node 22.7 or later. There is nothing to install:
 
-1. Test changed logic in the modules without page code with a short Node script (Node 22 or later), using made-up sessions and a fixed date. Most of these functions take `today` as an argument.
-2. Try the change in a browser at phone and desktop width, in light and dark mode, and reload to check that it was saved.
-3. Try it with an empty log, and with sessions that have only a date and a type.
+```
+node --test
+node --test tests/goals.test.js
+```
 
-If you add tests, put them in `tests/` and use Node's built-in runner (`node --test`), so the app stays free of dependencies.
+They cover the modules without page code, `store.js` with stand-ins for the browser and the claude.ai database, and the lists people add to. They don't cover `app.js`.
+
+1. Add or change tests along with the logic. There is one file per module, plus `lists.test.js` for types, exercises, splits, week templates and goals.
+2. Try changes to `app.js` or the styles in a browser at phone and desktop width, in light and dark mode, and reload to check that it was saved. Try it with an empty log, and with sessions that have only a date and a type.
+
+When writing tests:
+
+- Use made-up data and a fixed date. The helpers in `tests/helpers.js` make sessions and hold the date. Pass it as `today`, so no test depends on the real one.
+- A new goal type, or a new way to measure one, needs an example in `GOAL_EXAMPLES`. The checks for empty and sparse logs then cover it.
+- Use only Node's built-in runner, so the app stays free of dependencies.
 
 ## Not built yet
 
