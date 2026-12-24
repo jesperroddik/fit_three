@@ -1,0 +1,11 @@
+# Training logs downloaded from the app
+fit3-*.json
+
+# Personal notes and settings for Claude
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Keys and system files
+.env
+.DS_Store
+Thumbs.db

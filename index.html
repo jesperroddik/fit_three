@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fit 3</title>
+<meta name="claude:search" content="A minimal training log for any mix of gym sessions, runs, rides and other workouts. You pick one main goal or make your own, plan a week, choose a gym programme, log as much or as little as you like, and see every year in a calendar. Also known as a workout tracker, running log or fitness diary.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#today"><i class="m square"></i><i class="m circle track"></i>Fit 3</a>
+  <nav aria-label="Main" id="nav">
+    <a href="#today">Today</a><a href="#history">History</a><a href="#goal">Goal</a><a href="#settings">Settings</a>
+  </nav>
+  <button class="solid" id="log" type="button" disabled>Log</button>
+</header>
+<p id="notice" role="status" hidden></p>
+<main id="view" tabindex="-1"><p class="soft">Loading your training log.</p></main>
+<dialog id="sheet" aria-label="Log a session"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
