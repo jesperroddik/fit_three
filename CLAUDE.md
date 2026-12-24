@@ -59,8 +59,8 @@ Only `app.js` touches the page. Only `store.js` saves and loads. The other modul
 - **Workout type, exercise, gym split or week template:** add an entry to `TYPES`, `EXERCISES`, `SPLITS` or `WEEKS`.
 - **Goal type:** add an object to `GOALS`. The comment at the top of `goals.js` explains each property.
 - **When the app asks something:** the limits are in `RULES` in `review.js`, and the first match in `review()` wins.
-- **Another map:** change `MAP` in `route.js`. The map is only fetched when someone opens it, and the credit must stay visible. Follow the [OpenStreetMap tile rules](https://operations.osmfoundation.org/policies/tiles/): no prefetching or offline copies. A claude.ai page blocks map images, so the map is left out there.
 - **Another place to save data:** write a store with the same calls as those in `store.js`: `open`, `putSession`, `removeSession`, `putProfile`.
+- **Another map:** change `MAP` in `route.js`. The map is only fetched when someone opens it, and the credit must stay visible. Follow the [OpenStreetMap tile rules](https://operations.osmfoundation.org/policies/tiles/): no prefetching or offline copies. A claude.ai page blocks map images, so the map is left out there.
 
 `store.js` picks the store when the app starts: the page's own database when it runs as a claude.ai page, otherwise `localStorage`. Changes must work with both.
 
