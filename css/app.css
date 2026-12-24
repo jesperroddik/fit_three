@@ -102,3 +102,14 @@ main{gap:44px;padding-top:12px}.week{gap:6px}.week .what{display:none}dialog{mar
 .plan-part{display:flex;flex-direction:column;gap:22px}
 a.text{display:inline-flex;align-items:center}
 .plain li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+/* the route map: always in its light colours, because the map images are light */
+.map{color-scheme:light;position:relative;flex:none;height:min(42dvh,400px);overflow:hidden;border-radius:8px;background:var(--line);color:var(--iron);touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.map .ground,.map>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.map img{position:absolute;left:0;top:0;max-width:none}
+.map polyline{fill:none;stroke:var(--iron);stroke-width:4;stroke-linejoin:round;stroke-linecap:round}.map.run polyline{stroke:var(--track)}.map .edge,.map.run .edge{stroke:#fff;stroke-width:8}
+.map circle{fill:#fff;stroke:var(--iron);stroke-width:2}.map .end{stroke-width:3}.map .start{fill:var(--iron);stroke:#fff}.map.run circle{stroke:var(--track)}.map.run .start{fill:var(--track);stroke:#fff}
+.map .zoom{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px}.map .zoom button{width:44px;padding:0;background:var(--panel);font-size:22px;box-shadow:inset 0 0 0 1px var(--dust)}
+.map .credit{position:absolute;right:0;bottom:0;padding:2px 8px;background:rgb(255 255 255/.85);font-size:12px}
+.map .aim{display:none;position:absolute;left:calc(50% - 8px);top:calc(50% - 8px);width:16px;height:16px;border:2px solid var(--iron);border-radius:50%}.map:focus-visible .aim{display:block}
+.sums{align-items:end;margin-block:-8px}.sums label{width:110px;flex:none}.sums .big{font-size:36px}
+.route svg{width:72px;height:56px;flex:none}.route polyline{fill:none;stroke:var(--iron);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.route .run polyline{stroke:var(--track)}
+form p[role=status]:empty,dialog p[role=status]:empty{display:none}

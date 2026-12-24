@@ -20,6 +20,7 @@ Check every change against these.
 
 - Never put anyone's real training data, body weight, name or other personal details in code, tests, docs, screenshots or commits. Use made-up examples.
 - Files downloaded from the app (`fit3-YYYY-MM-DD.json`) hold a full training log. Never commit them.
+- A traced route can show where someone lives. Use made-up routes in tests and examples, away from real homes.
 - Never commit private links or keys. Personal notes for Claude go in `CLAUDE.local.md`, which must be git-ignored.
 
 ## Running it
@@ -48,6 +49,7 @@ Then open http://localhost:8000. The log is saved in that browser's `localStorag
 | `js/programmes.js` | Gym splits and their template sessions |
 | `js/exercises.js` | The exercises to pick from |
 | `js/review.js` | Finds at most one thing to ask about, and works out the suggested week |
+| `js/route.js` | Traced routes: length, saving as text, map positions, and where the map images come from |
 | `js/stats.js` | Dates, totals, pace, lifts and how a session is described |
 
 Only `app.js` touches the page. Only `store.js` saves and loads. The other modules are functions and lists without page code, so they can be tested in Node. Keep it that way.
@@ -57,6 +59,7 @@ Only `app.js` touches the page. Only `store.js` saves and loads. The other modul
 - **Workout type, exercise, gym split or week template:** add an entry to `TYPES`, `EXERCISES`, `SPLITS` or `WEEKS`.
 - **Goal type:** add an object to `GOALS`. The comment at the top of `goals.js` explains each property.
 - **When the app asks something:** the limits are in `RULES` in `review.js`, and the first match in `review()` wins.
+- **Another map:** change `MAP` in `route.js`. The map is only fetched when someone opens it, and the credit must stay visible. Follow the [OpenStreetMap tile rules](https://operations.osmfoundation.org/policies/tiles/): no prefetching or offline copies. A claude.ai page blocks map images, so the map is left out there.
 - **Another place to save data:** write a store with the same calls as those in `store.js`: `open`, `putSession`, `removeSession`, `putProfile`.
 
 `store.js` picks the store when the app starts: the page's own database when it runs as a claude.ai page, otherwise `localStorage`. Changes must work with both.
@@ -74,7 +77,7 @@ Rules:
 - `putProfile` replaces the whole profile, so spread the old one: `{ ...data.profile, week }`.
 - Save sessions through `putSession` in `app.js`. It keeps the "how it felt" answers that are hidden while that setting is off.
 - People have saved logs. Don't rename or repurpose a stored field without handling the old form.
-- A setting that is missing counts as on. "How a session felt" is `profile.settings.felt`; suggestions are turned off with `profile.review.off`.
+- A setting that is missing counts as on. "How a session felt" is `profile.settings.felt`, the route map is `profile.settings.route`; suggestions are turned off with `profile.review.off`.
 
 ## Code and design conventions
 

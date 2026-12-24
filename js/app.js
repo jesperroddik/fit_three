@@ -1,5 +1,6 @@
 import { getStore } from './store.js';
 import * as S from './stats.js';
+import * as R from './route.js';
 import { GOALS, MEASURES, kindOf, nextStep, stepName, startOf, logOf, by, carriedOn } from './goals.js';
 import { EXERCISES } from './exercises.js';
 import { SPLITS, programmeOf, scheme, nextUp } from './programmes.js';
@@ -305,6 +306,9 @@ const views = {
         segment('How a session felt', [[true, 'On'], [false, 'Off']], isOn('felt'), v => setOn('felt', v)),
         h('p', null, isOn('felt') ? 'When you log a session you can say if it felt easy, about right, hard or painful. You can always skip it.' : 'Fit 3 does not ask how a session felt.'),
         h('p.soft', null, isOn('felt') ? `Your next step uses it if your goal is about running.${off ? '' : ' It can also lead to a question about your week.'}` : 'Earlier answers are kept, but not shown or used. They come back if you turn it on.')),
+      store.kind !== 'claude' && h('section', null, h('h2', null, 'Routes'),
+        segment('Trace routes on a map', [[true, 'On'], [false, 'Off']], isOn('route'), v => setOn('route', v)),
+        h('p', null, isOn('route') ? 'When you log a run, ride, walk or hike you can trace the route on a map to get the distance. You can always skip it.' : 'Fit 3 does not offer the map. Routes you have saved are kept.')),
       h('section', null, h('h2', null, 'Your data'), h('p.soft', null, store.kind === 'claude' ? 'Saved with this page, under your own account. Other people who open the page cannot see it.' : 'Saved in this browser only.'),
         h('p', null, `You can download one file with your goal and ${N} ${N === 1 ? 'session' : 'sessions'}.`), h('div.row', null, h('button.lined', { type: 'button', onclick: exportFile }, 'Download JSON')), h('p.small', { id: 'exported', role: 'status' })),
     ];
@@ -491,13 +495,14 @@ function drawLog() {
     const used = S.kindsIn(data.sessions).map(k => k.kind), order = [...TYPES].sort((a, b) => (a.id === 'other') - (b.id === 'other') || (used.indexOf(a.id) + 1 || 99) - (used.indexOf(b.id) + 1 || 99));
     box.replaceChildren(h('div', null, h('h2', null, 'What did you do?'), typeGrid(order.map(t => [t.id, t.name]), id => { draft = newDraft(id); drawLog(); }), h('div.stack.tight', null, h('span.soft.small', null, 'Or, if you want to follow it'), h('div', null, h('button.lined', { type: 'button', onclick: () => openWeight() }, 'Body weight'), data.profile.goal?.measure === 'number' && [' ', h('button.lined', { type: 'button', onclick: () => openNumber() }, data.profile.goal.name)])), h('div', null, h('button.text', { type: 'button', onclick: closeLog }, 'Close')))); return; }
   const g = data.profile.goal, stepped = d.kind === 'run' && g?.kind === 'pain_free', st = stepped && !d.id ? nextStep(data.sessions, g.minutes, today(), carriedOn(data.profile), startOf(g)).step : null, could = d.id && !d.instead ? standIn(data.profile, data.sessions, d.id, today()) : [];
-  const err = h('p.err', { role: 'alert' });
+  const err = h('p.err', { role: 'alert' }), speed = h('p.small', { role: 'status' }, speedLine(d));
   const del = d.id && h('button', { type: 'button', onclick: async e => { if (e.target.dataset.sure) { if (await attempt(() => store.removeSession(d.id))) closeLog(); else err.textContent = 'It was not deleted. Try again.'; } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to delete'; } } }, 'Delete');
   box.replaceChildren(h('div', null, h('div.row', null, mark(d.kind, false, 18), h('h2', null, `${d.id ? 'Edit' : 'Log'} ${typeOf(d.kind).one}`)),
-    h('form', { onsubmit: async e => { e.preventDefault(); const b = e.submitter; if (b) b.disabled = true; let id; if (await attempt(async () => { id = await putSession(clean(d)); })) { closeLog(); ui.said = null; if (!d.id) { ui.logged = id; render(); } } else { if (b) b.disabled = false; err.textContent = 'That was not saved. Try again.'; } } },
+    h('form', { oninput: () => { speed.textContent = speedLine(d); }, onsubmit: async e => { e.preventDefault(); const b = e.submitter; if (b) b.disabled = true; let id; if (await attempt(async () => { id = await putSession(clean(d)); })) { closeLog(); ui.said = null; if (!d.id) { ui.logged = id; render(); } } else { if (b) b.disabled = false; err.textContent = 'That was not saved. Try again.'; } } },
       h('div.fields', null, field('Date', 'date', { type: 'date', required: true, min: null, step: null, inputmode: null }), field('Minutes', 'min', { inputmode: 'numeric' })),
       field('Name, if you like', 'title', { ...words, list: 'titles', autocomplete: 'off', placeholder: typeOf(d.kind).eg }), h('datalist', { id: 'titles' }, names(d.kind).map(t => h('option', { value: t }))),
       has(d.kind, 'sets') && [workoutRow(d), setRows(d)],
+      routeRow(d), speed,
       stepped && walkRow(d),
       st && h('div', null, h('button.text', { type: 'button', onclick: () => { Object.assign(d, st[2] ? { mode: 'rounds', rounds: st[0], run_min: st[1], walk_min: st[2], min: '', sec: '' } : { mode: 'steady', min: st[1], sec: '' }); drawLog(); } }, `Fill in the plan: ${stepName(st)}`)),
       isOn('felt') && h('div.f', null, 'How did it feel?', segment('How did it feel?', S.FELT, d.felt, f => { d.felt = d.felt === f ? null : f; drawLog(); })),
@@ -518,6 +523,7 @@ function clean(d) {
   const put = (key, v) => { if (v != null && v !== '' && v !== 0) out[key] = v; };
   put('title', (d.title || '').trim()); put('note', (d.note || '').trim()); put('felt', d.felt); put('seconds', Math.round((n(d.min) || 0) * 60 + (n(d.sec) || 0)));
   if (has(k, 'km')) put('km', n(d.km));
+  if (has(k, 'route')) put('route', d.route);
   if (has(k, 'walk')) { put('mode', d.mode); if (d.mode === 'rounds') for (const f of ['rounds', 'run_min', 'walk_min']) put(f, n(d[f])); }
   if (has(k, 'pain')) for (const f of ['pain', 'pain_next']) if (d[f] != null) out[f] = d[f];
   if (d.instead && d.instead.kind !== k) out.instead = d.instead;
@@ -526,6 +532,104 @@ function clean(d) {
     if (ex.length) out.exercises = ex;
   }
   return out;
+}
+
+// ---------- the route map (the sums are in js/route.js)
+// The claude.ai page cannot load map images, so there the app leaves the map out. A saved route is still kept and drawn.
+const canTrace = () => store.kind !== 'claude' && isOn('route');
+const svg = (n, p, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in p) e.setAttribute(k, p[k]); e.append(...kids); return e; };
+const kmText = km => `${km.toLocaleString('en-GB', { maximumFractionDigits: 2 })} km`;
+const speedLine = d => { const s = clean(d), p = S.paceText(s); return p ? `${kmText(s.km)} in ${S.clock(S.runSeconds(s))}: ${p}` : ''; };
+function routeRow(d) {
+  if (!has(d.kind, 'route')) return null;
+  const points = R.readRoute(d.route), some = points.length > 1; if (!some && !canTrace()) return null;
+  return h('div.row.route', null, some && svg('svg', { viewBox: '0 0 72 56', class: d.kind === 'run' ? 'run' : '', role: 'img', 'aria-label': 'The shape of your route' }, svg('polyline', { points: R.outline(points, 72, 56).join(' ') })),
+    canTrace() && h('button.lined', { type: 'button', id: 'l-route', onclick: () => openRoute(d) }, some ? 'Change route' : 'Trace route on a map'),
+    some && h('button', { type: 'button', onclick: () => { d.route = ''; drawLog(); } }, 'Remove route'));
+}
+function openRoute(d) {
+  const box = $('sheet'), y = box.scrollTop, more = box.querySelector('details'), was = { min: d.min, sec: d.sec }; if (more) d.open = more.open;
+  let points = R.readRoute(d.route); const steps = [], last = S.newestFirst(data.sessions).find(s => s.route), km = () => R.twoDecimals(R.lengthOf(points));
+  const total = h('span.big'), speed = h('span.soft'), status = h('p.soft.small', { role: 'status' });
+  const set = next => { steps.push(points); points = next; show(); };
+  const undo = () => { if (steps.length) { points = steps.pop(); show(); } };
+  const tool = (name, act) => h('button.lined', { type: 'button', onclick: act }, name);
+  const acts = [tool('Undo', undo), tool('Back to start', () => set(R.backToStart(points))), tool('Same way back', () => set(R.sameWayBack(points)))];
+  const use = h('button.solid', { type: 'button', onclick: () => done(true) }, 'Use route');
+  const map = routeMap({ kind: d.kind, points: () => points, set, undo, failed: () => { status.textContent = 'Parts of the map did not load. Check your connection.'; } });
+  const find = navigator.geolocation && tool('Find me', () => { status.textContent = 'Looking for where you are.'; navigator.geolocation.getCurrentPosition(p => { status.textContent = ''; map.show([[p.coords.latitude, p.coords.longitude]]); }, () => { status.textContent = 'Your place was not found. Zoom in on the map instead.'; }, { timeout: 10000 }); });
+  function done(keep) { if (keep) { d.route = R.writeRoute(points); d.km = km(); d.open = true; } else Object.assign(d, was); drawLog(); box.scrollTop = y; $('l-route')?.focus(); }
+  function pace() { speed.textContent = S.paceText(clean({ ...d, km: km() })) || (points.length > 1 ? 'Add the minutes to see your pace' : ''); }
+  function show() { total.textContent = kmText(km()); acts[0].disabled = !steps.length; acts[1].disabled = points.length < 3 || String(points[0]) === String(points.at(-1)); acts[2].disabled = points.length < 2; use.disabled = !km(); pace(); map.draw(); }
+  box.replaceChildren(h('div', { oninput: pace }, h('div.stack.tight', null, h('h2', null, 'Trace your route'), h('p.soft.small', null, 'Tap along the way to add points. Drag a point to move it.')),
+    h('div.ends.sums', null, h('div', null, total, h('br'), speed), field('Minutes', 'min', { inputmode: 'numeric' })),
+    map.el, status, h('div.row.chips', null, acts, find),
+    h('p.soft.small', null, 'The map comes from OpenStreetMap, which can see the area you look at. Your route is saved only in your log.'),
+    h('div.row.save', null, use, h('button', { type: 'button', onclick: () => done(false) }, 'Cancel'))));
+  box.scrollTop = 0; map.show(points.length ? points : R.readRoute(last?.route)); show();
+}
+// The map: drag to move it, pinch, scroll or use the buttons to zoom, tap to add a point, drag a point to move it.
+// With a keyboard: arrows, + and -, Enter for a point in the middle, Backspace to undo.
+function routeMap({ kind, points, set, undo, failed }) {
+  const NEAR = 18, SLOP = 6, images = new Map(), fingers = new Map(), ground = h('div.ground'), over = svg('svg', { 'aria-hidden': 'true' });
+  let view = R.fit([], 1, 1), held = null, moved = false, tapping = false, tidy = () => {};
+  const zoom = by => { const r = el.getBoundingClientRect(); view = R.zoomAt(view, r.width, r.height, by > 0 ? Math.floor(view.z + by + .01) - view.z : Math.ceil(view.z + by - .01) - view.z); draw(); };
+  const el = h('div.map' + (kind === 'run' ? '.run' : ''), { tabindex: 0, role: 'application', 'aria-label': 'Map. Arrow keys move it, plus and minus zoom, Enter adds a point in the middle, Backspace takes the last step back.' }, ground, over, h('i.aim', { 'aria-hidden': 'true' }),
+    h('div.zoom', null, h('button', { type: 'button', 'aria-label': 'Zoom in', onclick: () => zoom(1) }, '+'), h('button', { type: 'button', 'aria-label': 'Zoom out', onclick: () => zoom(-1) }, '\u2212')), h('a.credit', { href: R.MAP.link, target: '_blank', rel: 'noopener' }, R.MAP.credit));
+  const box = () => [el.clientWidth, el.clientHeight], on = p => R.toScreen(view, ...box(), p), at = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const near = ([x, y]) => { let best = -1, far = NEAR; points().forEach((p, i) => { const [a, b] = on(p), n = Math.hypot(a - x, b - y); if (n < far) { far = n; best = i; } }); return best; };
+
+  // The points, with the one being dragged where the finger is.
+  const withHeld = () => held?.point ? points().map((p, i) => i === held.i ? held.point : p) : points();
+
+  function drawImages() {
+    const want = new Map(R.tiles(view, ...box()).map(t => [`${t.z}/${t.x}/${t.y}`, t]));
+    for (const [id, t] of want) if (!images.has(id)) { const img = h('img', { alt: '', draggable: 'false' }), end = ok => { t.done = true; if (!ok) { img.remove(); failed(); } tidy(); }; images.set(id, { t, img }); img.onload = () => end(true); img.onerror = () => end(false); img.src = t.url; ground.append(img); }
+    // The old images stay until the new ones are there, so the map does not blink.
+    tidy = () => { if ([...want.keys()].every(id => !images.has(id) || images.get(id).t.done)) for (const [id, { img }] of images) if (!want.has(id)) { img.remove(); images.delete(id); } };
+    tidy();
+    for (const { t, img } of images.values()) { const p = R.place(view, ...box(), t); img.style.cssText = `width:${p.size + .5}px;height:${p.size + .5}px;transform:translate(${p.left}px,${p.top}px)`; }
+  }
+  function draw() {
+    if (!el.clientWidth) return;
+    drawImages();
+    const list = withHeld().map(on), line = list.map(p => p.map(n => n.toFixed(1))).join(' '), dot = ([cx, cy], c, r) => svg('circle', { cx, cy, r, class: c });
+    over.replaceChildren(svg('polyline', { points: line, class: 'edge' }), svg('polyline', { points: line }), ...list.slice(1, -1).map(p => dot(p, '', 4)), ...(list.length > 1 ? [dot(list.at(-1), 'end', 7)] : []), ...(list.length ? [dot(list[0], 'start', 7)] : []));
+  }
+  el.onpointerdown = e => {
+    if (e.target.closest('button,a') || e.button) return;
+    el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, at(e));
+    if (fingers.size === 1) { moved = false; tapping = true; const i = near(at(e)); held = { i, from: at(e) }; } else tapping = false;
+  };
+  el.onpointermove = e => {
+    const old = fingers.get(e.pointerId), now = at(e); if (!old) return;
+    if (fingers.size === 1) {
+      if (!moved && Math.hypot(now[0] - held.from[0], now[1] - held.from[1]) < SLOP) return;
+      const from = moved ? old : held.from; moved = true;
+      if (held.i >= 0 && tapping) held.point = R.toPoint(view, ...box(), ...now); else view = R.move(view, now[0] - from[0], now[1] - from[1]);
+    } else if (fingers.size === 2) {
+      const other = [...fingers].find(([id]) => id !== e.pointerId)[1], mid = p => [(p[0] + other[0]) / 2, (p[1] + other[1]) / 2], span = p => Math.max(1, Math.hypot(p[0] - other[0], p[1] - other[1])), a = mid(old), b = mid(now);
+      view = R.zoomAt(R.move(view, b[0] - a[0], b[1] - a[1]), ...box(), Math.log2(span(now) / span(old)), ...b); held.point = null; moved = true;
+    }
+    fingers.set(e.pointerId, now);
+    draw();
+  };
+  el.onpointerup = e => {
+    if (!fingers.delete(e.pointerId) || fingers.size) return;
+    if (tapping && !moved) set([...points(), held.i === 0 && points().length > 2 ? points()[0] : R.toPoint(view, ...box(), ...at(e))]); // a tap on the first point closes the loop
+    else if (tapping && held.point) { const next = withHeld(); held = null; set(next); }
+  };
+  el.onpointercancel = e => { fingers.delete(e.pointerId); tapping = false; if (held) held.point = null; draw(); };
+  el.addEventListener('wheel', e => { e.preventDefault(); view = R.zoomAt(view, ...box(), Math.max(-.5, Math.min(.5, -e.deltaY * (e.deltaMode ? 20 : 1) / 300)), ...at(e)); draw(); }, { passive: false });
+  el.onkeydown = e => {
+    if (e.target !== el) return;
+    const [dx, dy] = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key] || [];
+    if (dx != null) { view = R.move(view, dx, dy); draw(); } else if (e.key === '+' || e.key === '=') zoom(1); else if (e.key === '-') zoom(-1);
+    else if (e.key === 'Enter') set([...points(), R.toPoint(view, ...box(), ...box().map(n => n / 2))]); else if (e.key === 'Backspace') undo(); else return;
+    e.preventDefault();
+  };
+  new ResizeObserver(draw).observe(el);
+  return { el, draw, show(list) { view = R.fit(list, ...box()); draw(); } };
 }
 
 // ---------- page

@@ -4,12 +4,12 @@
 //   shape      circle: distance and endurance, square: strength, half: calm, diamond: the rest
 //   fields     what can be added besides date, minutes, name and note. All of it is optional.
 export const TYPES = [
-  { id: 'run', name: 'Run', one: 'a run', many: 'runs', shape: 'circle', fields: ['km', 'walk', 'pain'], eg: 'Easy run, intervals' },
+  { id: 'run', name: 'Run', one: 'a run', many: 'runs', shape: 'circle', fields: ['km', 'route', 'walk', 'pain'], eg: 'Easy run, intervals' },
   { id: 'gym', name: 'Gym', one: 'a gym session', many: 'gym sessions', shape: 'square', fields: ['sets'], eg: 'Push, pull, legs' },
   { id: 'crossfit', name: 'CrossFit', one: 'a CrossFit session', many: 'CrossFit sessions', shape: 'square', fields: ['sets'], eg: 'Name of the workout' },
-  { id: 'bike', name: 'Bike ride', one: 'a bike ride', many: 'bike rides', shape: 'circle', fields: ['km'], eg: 'Road, spinning, mountain bike' },
-  { id: 'walk', name: 'Walk', one: 'a walk', many: 'walks', shape: 'circle', fields: ['km'], eg: 'Morning walk' },
-  { id: 'hike', name: 'Hike', one: 'a hike', many: 'hikes', shape: 'circle', fields: ['km'], eg: 'Where you went' },
+  { id: 'bike', name: 'Bike ride', one: 'a bike ride', many: 'bike rides', shape: 'circle', fields: ['km', 'route'], eg: 'Road, spinning, mountain bike' },
+  { id: 'walk', name: 'Walk', one: 'a walk', many: 'walks', shape: 'circle', fields: ['km', 'route'], eg: 'Morning walk' },
+  { id: 'hike', name: 'Hike', one: 'a hike', many: 'hikes', shape: 'circle', fields: ['km', 'route'], eg: 'Where you went' },
   { id: 'swim', name: 'Swim', one: 'a swim', many: 'swims', shape: 'circle', fields: ['km'], eg: 'Pool, open water' },
   { id: 'row', name: 'Rowing', one: 'a rowing session', many: 'rowing sessions', shape: 'circle', fields: ['km'], eg: 'Machine, boat, kayak' },
   { id: 'yoga', name: 'Yoga', one: 'a yoga session', many: 'yoga sessions', shape: 'half', fields: [], eg: 'Vinyasa, yin' },
