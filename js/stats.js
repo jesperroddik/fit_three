@@ -12,6 +12,13 @@ export const day = s => { const [y, m, d] = s.split('-').map(Number); return new
 export const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 export const monday = d => addDays(d, -((d.getDay() + 6) % 7));
 export const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + p2(m) : m) + ':' + p2(s % 60); };
+// The time field in the log form: whole minutes as 32, otherwise 32:45 or 1:02:45.
+export const timeText = s => { s = Math.round(s || 0); return !s ? '' : s % 60 ? clock(s) : String(s / 60); };
+// Back to seconds. 0: left empty, null: not a time. A colon with nothing after it yet is fine, so 32: is 32 minutes.
+export function readTime(text) {
+  const m = /^(?:(?:(\d+):(?=\d\d:))?(\d+)(?::([0-5]\d)?)?)?$/.exec(String(text ?? '').trim());
+  return !m || m[1] && +m[2] > 59 ? null : (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+}
 export const num = n => (Math.round(n * 10) / 10).toLocaleString('en-GB');
 
 export const runSeconds = r => r.seconds || (r.rounds && r.run_min ? r.rounds * (r.run_min + (r.walk_min || 0)) * 60 : 0); // 0: not known

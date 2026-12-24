@@ -37,6 +37,21 @@ test('clock writes seconds as time', () => {
   for (const [seconds, text] of [[0, '0:00'], [5, '0:05'], [330, '5:30'], [3600, '1:00:00'], [3725, '1:02:05'], [3599.6, '1:00:00']]) assert.equal(S.clock(seconds), text);
 });
 
+group('the time field', () => {
+  test('reads minutes, minutes and seconds, and hours', () => {
+    for (const [text, seconds] of [['32', 1920], ['32:45', 1965], ['0:45', 45], ['90', 5400], ['90:30', 5430], ['1:02:45', 3765], ['1:02:', 3720], ['32:', 1920], [' 32 ', 1920], ['', 0], [undefined, 0]]) assert.equal(S.readTime(text), seconds, text);
+  });
+
+  test('refuses what is not a time', () => {
+    for (const text of ['abc', '32:5', '32:75', '1:75:00', '1:2:30', '1:02:03:04', ':45', '-5', '32.5']) assert.equal(S.readTime(text), null, text);
+  });
+
+  test('a saved time opens as it would be typed, and reads back the same', () => {
+    for (const [seconds, text] of [[1920, '32'], [1965, '32:45'], [45, '0:45'], [5400, '90'], [5430, '1:30:30'], [0, ''], [undefined, '']]) assert.equal(S.timeText(seconds), text);
+    for (let s = 0; s < 8000; s++) assert.equal(S.readTime(S.timeText(s)), s);
+  });
+});
+
 test('num keeps at most one decimal', () => {
   for (const [n, text] of [[5, '5'], [5.25, '5.3'], [5.04, '5'], [1234.5, '1,234.5']]) assert.equal(S.num(n), text);
 });

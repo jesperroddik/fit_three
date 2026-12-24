@@ -373,13 +373,13 @@ async function exportFile() {
 
 // ---------- logging
 // Only the date is needed. Whatever is left empty is left out of the log.
-const blank = kind => ({ kind, date: S.iso(today()), title: '', note: '', min: '', sec: '', km: '', mode: null, rounds: '', run_min: '', walk_min: '', pain: null, pain_next: null, felt: null, exercises: [] });
+const blank = kind => ({ kind, date: S.iso(today()), title: '', note: '', time: '', km: '', mode: null, rounds: '', run_min: '', walk_min: '', pain: null, pain_next: null, felt: null, exercises: [] });
 // Names to suggest: the ones in the programme and the week, then the ones used before.
 const names = kind => [...new Set([...(kind === 'gym' ? programmeOf(data.profile).sessions.map(w => w.name) : []), ...weekOf(data.profile).days.flat().filter(p => p.kind === kind && p.title).map(p => p.title), ...S.newestFirst(data.sessions).filter(s => s.kind === kind && s.title).map(s => s.title)])];
 const detailed = s => !!s && !!(s.note || s.km || s.pain != null || s.pain_next != null);
 const newDraft = kind => ({ ...blank(kind), open: detailed(S.newestFirst(data.sessions.filter(s => s.kind === kind))[0]) });
 function openLog(s) {
-  draft = !s ? { kind: null } : { ...blank(s.kind), ...structuredClone(s), min: s.seconds ? Math.floor(s.seconds / 60) : '', sec: s.seconds ? s.seconds % 60 || '' : '', open: detailed(s) };
+  draft = !s ? { kind: null } : { ...blank(s.kind), ...structuredClone(s), time: S.timeText(s.seconds), open: detailed(s) };
   showLog();
 }
 function logPlanned(p) {
@@ -398,6 +398,12 @@ function drawWeight(d) {
 }
 const closeLog = () => { draft = null; $('sheet').close(); };
 const field = (label, key, props = {}) => h('label', null, label, h('input', { id: 'l-' + key, type: 'number', step: 'any', min: 0, inputmode: 'decimal', value: draft[key] ?? '', ...props, oninput: e => { draft[key] = e.target.value; } }));
+// One field for the time: 32 or 32:45. The number keys on a phone have no colon, so a comma or full stop turns into one.
+function timeField() {
+  const check = el => el.setCustomValidity(S.readTime(el.value) == null ? 'Write the time as 32, 32:45 or 1:02:45.' : ''), label = field('Time, min', 'time', { ...words, inputmode: 'decimal', maxlength: 9, autocomplete: 'off', placeholder: '32 or 32:45' }), el = label.querySelector('input');
+  el.addEventListener('input', () => { const at = el.selectionStart, text = el.value.replace(/[.,]/g, ':'); if (text !== el.value) { el.value = text; el.setSelectionRange(at, at); } draft.time = text; check(el); });
+  check(el); return label;
+}
 const words = { type: 'text', step: null, min: null, inputmode: null, maxlength: 60 };
 const painRow = (label, key) => h('div.f', null, label, h('div.pain', { role: 'radiogroup', 'aria-label': label }, Array.from({ length: 11 }, (_, i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(draft[key] === i), onclick: () => { draft[key] = draft[key] === i ? null : i; drawLog(); } }, String(i)))));
 const walkRow = d => [
@@ -526,18 +532,18 @@ function drawLog() {
   const del = d.id && h('button', { type: 'button', onclick: async e => { if (e.target.dataset.sure) { if (await attempt(() => store.removeSession(d.id))) closeLog(); else err.textContent = 'It was not deleted. Try again.'; } else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to delete'; } } }, 'Delete');
   box.replaceChildren(h('div', null, h('div.row', null, mark(d.kind, false, 18), h('h2', null, `${d.id ? 'Edit' : 'Log'} ${typeOf(d.kind).one}`)),
     h('form', { oninput: () => { speed.textContent = speedLine(d); }, onsubmit: async e => { e.preventDefault(); const b = e.submitter; if (b) b.disabled = true; let id; if (await attempt(async () => { id = await putSession(clean(d)); })) { closeLog(); ui.said = null; if (!d.id) { ui.logged = id; render(); } } else { if (b) b.disabled = false; err.textContent = 'That was not saved. Try again.'; } } },
-      h('div.fields', null, field('Date', 'date', { type: 'date', required: true, min: null, step: null, inputmode: null }), field('Minutes', 'min', { inputmode: 'numeric' })),
+      h('div.fields', null, field('Date', 'date', { type: 'date', required: true, min: null, step: null, inputmode: null }), timeField()),
       field('Name, if you like', 'title', { ...words, list: 'titles', autocomplete: 'off', placeholder: typeOf(d.kind).eg }), h('datalist', { id: 'titles' }, names(d.kind).map(t => h('option', { value: t }))),
       has(d.kind, 'sets') && [workoutRow(d), setRows(d)],
       routeRow(d), speed,
       stepped && walkRow(d),
-      st && h('div', null, h('button.text', { type: 'button', onclick: () => { Object.assign(d, st[2] ? { mode: 'rounds', rounds: st[0], run_min: st[1], walk_min: st[2], min: '', sec: '' } : { mode: 'steady', min: st[1], sec: '' }); drawLog(); } }, `Fill in the plan: ${stepName(st)}`)),
+      st && h('div', null, h('button.text', { type: 'button', onclick: () => { Object.assign(d, st[2] ? { mode: 'rounds', rounds: st[0], run_min: st[1], walk_min: st[2], time: '' } : { mode: 'steady', time: S.timeText(st[1] * 60) }); drawLog(); } }, `Fill in the plan: ${stepName(st)}`)),
       isOn('felt') && h('div.f', null, 'How did it feel?', segment('How did it feel?', S.FELT, d.felt, f => { d.felt = d.felt === f ? null : f; drawLog(); })),
       d.instead && h('div.row', null, h('span.soft.small', null, `Counted instead of ${nameOf(d.instead)}.`), h('button.text.small', { type: 'button', onclick: () => { delete d.instead; drawLog(); } }, 'Undo')),
       could.length > 0 && h('div.f', null, 'Not in your plan this week. Count it instead of', h('div.row.chips', null, could.map(p => h('button.lined', { type: 'button', onclick: () => { d.instead = { kind: p.kind, day: p.day, ...(p.title && { title: p.title }) }; drawLog(); } }, `${nameOf(p)}, ${DAYS[p.day]}`)))),
       h('details', { open: d.open }, h('summary', null, 'Add details'), h('div.more', null,
         has(d.kind, 'walk') && !stepped && walkRow(d),
-        has(d.kind, 'km') && h('div.fields', null, field('Distance, km', 'km'), field('Extra seconds', 'sec', { inputmode: 'numeric' })),
+        has(d.kind, 'km') && field('Distance, km', 'km'),
         has(d.kind, 'pain') && [painRow('Pain after the run, 0 is none', 'pain'), painRow('Pain the next morning', 'pain_next')],
         h('label', null, 'Note', h('textarea', { id: 'l-note', rows: 2, maxlength: 1000, value: d.note || '', oninput: e => { d.note = e.target.value; } })),
         h('label', null, 'Type', h('select', { id: 'l-kind', onchange: e => { d.kind = e.target.value; drawLog(); } }, TYPES.map(t => h('option', { value: t.id, selected: t.id === d.kind }, t.name)))))),
@@ -548,7 +554,7 @@ function drawLog() {
 function clean(d) {
   const n = v => v === '' || v == null || !Number.isFinite(+v) ? null : +v, k = d.kind, out = { id: d.id, kind: k, date: d.date, source: d.source || 'app' };
   const put = (key, v) => { if (v != null && v !== '' && v !== 0) out[key] = v; };
-  put('title', (d.title || '').trim()); put('note', (d.note || '').trim()); put('felt', d.felt); put('seconds', Math.round((n(d.min) || 0) * 60 + (n(d.sec) || 0)));
+  put('title', (d.title || '').trim()); put('note', (d.note || '').trim()); put('felt', d.felt); put('seconds', S.readTime(d.time));
   if (has(k, 'km')) put('km', n(d.km));
   if (has(k, 'route')) put('route', d.route);
   if (has(k, 'walk')) { put('mode', d.mode); if (d.mode === 'rounds') for (const f of ['rounds', 'run_min', 'walk_min']) put(f, n(d[f])); }
@@ -575,7 +581,7 @@ function routeRow(d) {
     some && h('button', { type: 'button', onclick: () => { d.route = ''; drawLog(); } }, 'Remove route'));
 }
 function openRoute(d) {
-  const box = $('sheet'), y = box.scrollTop, more = box.querySelector('details'), was = { min: d.min, sec: d.sec }; if (more) d.open = more.open;
+  const box = $('sheet'), y = box.scrollTop, more = box.querySelector('details'), was = { time: d.time }; if (more) d.open = more.open;
   let points = R.readRoute(d.route); const steps = [], last = S.newestFirst(data.sessions).find(s => s.route), km = () => R.twoDecimals(R.lengthOf(points));
   const total = h('span.big'), speed = h('span.soft'), status = h('p.soft.small', { role: 'status' });
   const set = next => { steps.push(points); points = next; show(); };
@@ -586,10 +592,10 @@ function openRoute(d) {
   const map = routeMap({ kind: d.kind, points: () => points, set, undo, failed: () => { status.textContent = 'Parts of the map did not load. Check your connection.'; } });
   const find = navigator.geolocation && tool('Find me', () => { status.textContent = 'Looking for where you are.'; navigator.geolocation.getCurrentPosition(p => { status.textContent = ''; map.show([[p.coords.latitude, p.coords.longitude]]); }, () => { status.textContent = 'Your place was not found. Zoom in on the map instead.'; }, { timeout: 10000 }); });
   function done(keep) { if (keep) { d.route = R.writeRoute(points); d.km = km(); d.open = true; } else Object.assign(d, was); drawLog(); box.scrollTop = y; $('l-route')?.focus(); }
-  function pace() { speed.textContent = S.paceText(clean({ ...d, km: km() })) || (points.length > 1 ? 'Add the minutes to see your pace' : ''); }
+  function pace() { speed.textContent = S.paceText(clean({ ...d, km: km() })) || (points.length > 1 ? 'Add the time to see your pace' : ''); }
   function show() { total.textContent = kmText(km()); acts[0].disabled = !steps.length; acts[1].disabled = points.length < 3 || String(points[0]) === String(points.at(-1)); acts[2].disabled = points.length < 2; use.disabled = !km(); pace(); map.draw(); }
   box.replaceChildren(h('div', { oninput: pace }, h('div.stack.tight', null, h('h2', null, 'Trace your route'), h('p.soft.small', null, 'Tap along the way to add points. Drag a point to move it.')),
-    h('div.ends.sums', null, h('div', null, total, h('br'), speed), field('Minutes', 'min', { inputmode: 'numeric' })),
+    h('div.ends.sums', null, h('div', null, total, h('br'), speed), timeField()),
     map.el, status, h('div.row.chips', null, acts, find),
     h('p.soft.small', null, 'The map comes from OpenStreetMap, which can see the area you look at. Your route is saved only in your log.'),
     h('div.row.save', null, use, h('button', { type: 'button', onclick: () => done(false) }, 'Cancel'))));
