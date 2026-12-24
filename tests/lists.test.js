@@ -20,7 +20,7 @@ group('workout types', () => {
       for (const f of ['id', 'name', 'one', 'many', 'eg']) assert.ok(t[f], `${t.id} has no ${f}`);
       assert.match(t.one, /^an? /, `${t.id}: "one" starts with a or an`);
       assert.ok(['circle', 'square', 'half', 'diamond'].includes(t.shape), `${t.id}: shape ${t.shape}`);
-      for (const f of t.fields) assert.ok(['km', 'walk', 'pain', 'sets'].includes(f), `${t.id}: field ${f}`);
+      for (const f of t.fields) assert.ok(['km', 'route', 'walk', 'pain', 'sets'].includes(f), `${t.id}: field ${f}`);
     }
   });
   test('an unknown type is shown as Other, which stays last', () => { assert.equal(TYPES.at(-1).id, 'other'); assert.equal(typeOf('juggling').id, 'other'); });
