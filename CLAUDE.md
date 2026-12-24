@@ -46,6 +46,7 @@ Then open http://localhost:8000. The log is saved in that browser's `localStorag
 | `js/goals.js` | Goal types: fields, suggested week, progress, next step and rules |
 | `js/weeks.js` | The training week, week templates, and matching logged sessions to planned ones |
 | `js/programmes.js` | Gym splits and their template sessions |
+| `js/calendar.js` | Planned sessions as calendar events: the iCal file and the Google Calendar links |
 | `js/exercises.js` | The exercises to pick from |
 | `js/review.js` | Finds at most one thing to ask about, and works out the suggested week |
 | `js/stats.js` | Dates, totals, pace, lifts and how a session is described |
@@ -57,6 +58,7 @@ Only `app.js` touches the page. Only `store.js` saves and loads. The other modul
 - **Workout type, exercise, gym split or week template:** add an entry to `TYPES`, `EXERCISES`, `SPLITS` or `WEEKS`.
 - **Goal type:** add an object to `GOALS`. The comment at the top of `goals.js` explains each property.
 - **When the app asks something:** the limits are in `RULES` in `review.js`, and the first match in `review()` wins.
+- **What a calendar event holds:** change `eventsOf()` in `calendar.js`. The iCal file and the Google links both use it. Keep `uid` stable, so adding a week again can update its events.
 - **Another place to save data:** write a store with the same calls as those in `store.js`: `open`, `putSession`, `removeSession`, `putProfile`.
 
 `store.js` picks the store when the app starts: the page's own database when it runs as a claude.ai page, otherwise `localStorage`. Changes must work with both.
@@ -66,7 +68,7 @@ Only `app.js` touches the page. Only `store.js` saves and loads. The other modul
 There are two kinds of data. The comments at the top of the modules describe the fields.
 
 - **Session:** `id`, `date` (`YYYY-MM-DD`, local time) and `kind`, plus optional fields such as `title`, `note`, `seconds`, `km`, `felt` and `exercises`. Empty fields are left out.
-- **Profile:** one object with the goal, week, gym programme, weigh-ins, review answers and settings.
+- **Profile:** one object with the goal, week, gym programme, weigh-ins, review answers, calendar times and settings.
 
 Rules:
 
@@ -98,4 +100,4 @@ If you add tests, put them in `tests/` and use Node's built-in runner (`node --t
 
 ## Not built yet
 
-Don't describe these as existing, and don't build them unless asked: importing data (including the app's own download), other units or languages, a light/dark switch in the app, and choosing what Today shows.
+Don't describe these as existing, and don't build them unless asked: signing in to a calendar or keeping it in sync, importing data (including the app's own download), other units or languages, a light/dark switch in the app, and choosing what Today shows.

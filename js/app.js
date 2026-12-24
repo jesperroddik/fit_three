@@ -6,6 +6,7 @@ import { SPLITS, programmeOf, scheme, nextUp } from './programmes.js';
 import { WEEKS, parse, pack, weekOf, nameOf, named, leftOf, goalOf, remember, reachedGoal } from './weeks.js';
 import { review, pastWeeks, skipped, swap, smaller, add, easier, ramp, refit, sum, warning, standIn, RULES } from './review.js';
 import { TYPES, typeOf, has, count } from './types.js';
+import { ahead, eventsOf, icsOf, googleLink, slotOf, MINUTES } from './calendar.js';
 
 const $ = id => document.getElementById(id);
 // h('p.soft', {onclick}, 'text', child): builds elements; text is never read as markup.
@@ -111,7 +112,7 @@ function weekSection() {
   const w = weekOf(data.profile), g = data.profile.goal, some = w.days.some(d => d.length);
   return h('section', null, h('h2', null, 'Your week'), some && weekRow('Your week', nameWeek(w.days, programmeOf(data.profile).sessions)),
     h('p.soft', null, some ? `${w.own ? '' : 'Suggested by your goal. '}The days are a guide: a session counts whichever day you do it.` : 'Nothing planned. Mix any types of session, start from a template, or leave it empty and just log.'), easyNote(),
-    h('div.row', null, h('button.lined', { type: 'button', onclick: openWeek }, some ? 'Change week' : 'Plan a week'), some && h('button', { type: 'button', onclick: () => ask({ id: 'own', own: true }) }, 'Review my week'), w.own && h('button', sure('Tap again to remove your week', dropWeek), g ? 'Use the week from my goal' : 'Remove plan')),
+    h('div.row', null, h('button.lined', { type: 'button', onclick: openWeek }, some ? 'Change week' : 'Plan a week'), some && h('button.lined', { type: 'button', onclick: openCalendar }, 'Add to calendar'), some && h('button', { type: 'button', onclick: () => ask({ id: 'own', own: true }) }, 'Review my week'), w.own && h('button', sure('Tap again to remove your week', dropWeek), g ? 'Use the week from my goal' : 'Remove plan')),
     some && data.profile.review?.off && h('p.soft.small', null, 'Suggestions are off. ', h('a.text.small', { href: '#settings' }, 'Change in Settings')));
 }
 
@@ -353,13 +354,17 @@ async function endGoal(reached) {
 }
 async function attempt(fn) { try { await fn(); return true; } catch (e) { notice(e?.code === 'quota_exceeded' ? 'The log is full, so nothing was saved.' : 'That was not saved. Check your connection and try again.'); return false; } }
 
-async function exportFile() {
-  const text = JSON.stringify({ app: 'fit3', version: 1, profile: data.profile, sessions: S.newestFirst(data.sessions).map(withFelt) }, null, 2), filename = `fit3-${S.iso(today())}.json`, out = $('exported');
+// Offers a file to save, and gives back what to tell the person.
+async function saveFile(filename, text, type) {
   try {
-    if (window.claude?.use) { const d = await window.claude.use('downloads'); if (!d) { out.textContent = 'Downloads are not available here.'; return; } await d.save({ filename, data: text }); }
-    else { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: filename }); a.click(); }
-    out.textContent = 'Saved.';
-  } catch { out.textContent = 'The file was not saved.'; }
+    if (window.claude?.use) { const d = await window.claude.use('downloads'); if (!d) return 'Downloads are not available here.'; await d.save({ filename, data: text }); }
+    else { const url = URL.createObjectURL(new Blob([text], { type })); h('a', { href: url, download: filename }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
+    return 'Saved.';
+  } catch { return 'The file was not saved.'; }
+}
+async function exportFile() {
+  const text = JSON.stringify({ app: 'fit3', version: 1, profile: data.profile, sessions: S.newestFirst(data.sessions).map(withFelt) }, null, 2);
+  $('exported').textContent = await saveFile(`fit3-${S.iso(today())}.json`, text, 'application/json');
 }
 
 // ---------- logging
@@ -479,6 +484,27 @@ function drawWeek(d) {
     h('div.row.save', null, h('button.solid', { type: 'button', onclick: save }, 'Save'), h('button', { type: 'button', onclick: closeLog }, 'Cancel'))));
   box.scrollTop = y;
 }
+// ---------- a planned week to a calendar (js/calendar.js)
+const weeksAhead = () => Array.from({ length: 4 }, (_, i) => S.addDays(S.monday(today()), 7 * i));
+function openCalendar() {
+  const weeks = weeksAhead(), { id, minutes, times } = data.profile.calendar || {}, first = weeks.find(w => ahead(data.profile, data.sessions, w, today()).length) || weeks[0];
+  draft = { kind: 'calendar', week: S.iso(first), id: id || crypto.getRandomValues(new Uint32Array(2)).join(''), minutes: minutes || MINUTES, times: { ...times } }; showLog();
+}
+function drawCalendar(d) {
+  const box = $('sheet'), planned = ahead(data.profile, data.sessions, S.day(d.week), today()), out = h('p.small', { role: 'status' }), links = [], date = s => S.day(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const events = () => eventsOf(planned, { id: d.id, minutes: +d.minutes, times: d.times }), relink = () => events().forEach((e, i) => { links[i].href = googleLink(e); });
+  const keep = () => attempt(() => putProfile({ ...data.profile, calendar: { id: d.id, minutes: +d.minutes > 0 ? +d.minutes : MINUTES, times: d.times } }));
+  const rows = planned.map((p, i) => { const slot = slotOf(p); links[i] = h('a.text.small', { target: '_blank', rel: 'noopener', 'aria-label': `Add ${p.name}, ${date(p.date)}, to Google Calendar` }, 'Google');
+    return h('li', null, mark(p.kind, true), h('span.grow', null, h('b', null, p.name), h('br'), h('span.soft.small', null, date(p.date))),
+      h('input', { type: 'time', 'aria-label': `Time for ${p.name}, ${date(p.date)}`, value: d.times[slot] || '', oninput: e => { if (e.target.value) d.times[slot] = e.target.value; else delete d.times[slot]; relink(); }, onchange: keep }), links[i]); });
+  relink();
+  box.replaceChildren(h('div', null, h('h2', null, 'Add to calendar'),
+    segment('Week', weeksAhead().map((w, i) => [S.iso(w), ['This week', 'Next week'][i] || `From ${w.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`]), d.week, w => { d.week = w; drawLog(); }),
+    planned.length ? [h('p.soft.small', null, 'Download the whole week as an iCal file, for Apple Calendar, Outlook and most others. Or tap Google to add one session to Google Calendar. A session without a time lasts all day.'), h('ul.events', { 'aria-label': 'Sessions to add' }, rows), h('div.fields.two-up', null, h('label', null, 'Minutes each', h('input', { type: 'number', min: 1, max: 1440, inputmode: 'numeric', value: d.minutes, oninput: e => { d.minutes = e.target.value; relink(); }, onchange: keep }))),
+      h('p.soft.small', null, 'Google Calendar can also import the file, but only on a computer. If you change your week later, your calendar does not follow.')]
+      : h('p.soft', null, 'Nothing left to add in this week.'),
+    h('div.row.save', null, planned.length > 0 && h('button.solid', { type: 'button', onclick: async () => { out.textContent = await saveFile(`training-week-${d.week}.ics`, icsOf(events(), new Date()), 'text/calendar'); keep(); } }, 'Download iCal file'), h('button', { type: 'button', onclick: closeLog }, 'Close'), out)));
+}
 let drawn = null;
 function drawLog() {
   const box = $('sheet'), y = box.scrollTop, d = draft, act = document.activeElement?.id;
@@ -487,6 +513,7 @@ function drawLog() {
   if (d.kind === 'weight' || d.kind === 'number') { drawWeight(d); return; }
   if (d.kind === 'workout') { drawWorkout(d); return; }
   if (d.kind === 'week') { drawWeek(d); return; }
+  if (d.kind === 'calendar') { drawCalendar(d); return; }
   if (!d.kind) {
     const used = S.kindsIn(data.sessions).map(k => k.kind), order = [...TYPES].sort((a, b) => (a.id === 'other') - (b.id === 'other') || (used.indexOf(a.id) + 1 || 99) - (used.indexOf(b.id) + 1 || 99));
     box.replaceChildren(h('div', null, h('h2', null, 'What did you do?'), typeGrid(order.map(t => [t.id, t.name]), id => { draft = newDraft(id); drawLog(); }), h('div.stack.tight', null, h('span.soft.small', null, 'Or, if you want to follow it'), h('div', null, h('button.lined', { type: 'button', onclick: () => openWeight() }, 'Body weight'), data.profile.goal?.measure === 'number' && [' ', h('button.lined', { type: 'button', onclick: () => openNumber() }, data.profile.goal.name)])), h('div', null, h('button.text', { type: 'button', onclick: closeLog }, 'Close')))); return; }
@@ -551,7 +578,7 @@ async function start(saved) {
   let restored = false;
   store.open(d => {
     take(d); $('log').disabled = d.fresh === false;
-    if (!restored && d.fresh !== false) { restored = true; if (saved?.pick) pick = saved.pick; if (saved?.draft?.kind) { draft = ['weight', 'number', 'workout', 'week'].includes(saved.draft.kind) ? saved.draft : { ...blank(saved.draft.kind), ...saved.draft }; drawLog(); $('sheet').showModal(); } }
+    if (!restored && d.fresh !== false) { restored = true; if (saved?.pick) pick = saved.pick; if (saved?.draft?.kind) { draft = ['weight', 'number', 'workout', 'week', 'calendar'].includes(saved.draft.kind) ? saved.draft : { ...blank(saved.draft.kind), ...saved.draft }; drawLog(); $('sheet').showModal(); } }
     if (!(pick && document.activeElement?.id?.startsWith('g-'))) render();
   }, notice);
 }

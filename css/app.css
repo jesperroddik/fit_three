@@ -92,6 +92,8 @@ main{gap:44px;padding-top:12px}.week{gap:6px}.week .what{display:none}dialog{mar
 .marks.past .plan{opacity:.35}
 .days li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.days .day{line-height:44px;font-weight:600}
 .planned{display:inline-flex;align-items:center;gap:10px;background:var(--panel);text-align:left}
+/* a week to a calendar */
+.events li{display:grid;grid-template-columns:auto minmax(0,1fr) 132px auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.events .grow{line-height:1.35}.events b{font-weight:500}.events input{padding-inline:8px}.events a.text{min-height:44px}
 /* the review card */
 .review{margin:0;gap:16px;padding:clamp(18px,4vw,28px)}.review .choice button{min-height:60px;justify-content:center}.review .choice .small{color:var(--soft)}.review .choice{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
 .said{padding:14px 18px;border-radius:8px;background:var(--panel)}
