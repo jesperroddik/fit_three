@@ -2,6 +2,7 @@
 // A session needs a day and a kind. Everything else is optional, so every function copes without it.
 //   {id, date:'YYYY-MM-DD', kind, title, note, seconds, km, felt:'easy'|'right'|'hard'|'painful'}
 //   run:            {mode:'steady'|'rounds', rounds, run_min, walk_min, pain, pain_next}
+//   run, bike, walk, hike:  {route}, the points of a traced route as text (js/route.js)
 //   gym, crossfit:  {exercises:[{name, sets:[{reps, kg}]}]}
 import { typeOf } from './types.js';
 
@@ -16,6 +17,8 @@ export const num = n => (Math.round(n * 10) / 10).toLocaleString('en-GB');
 export const runSeconds = r => r.seconds || (r.rounds && r.run_min ? r.rounds * (r.run_min + (r.walk_min || 0)) * 60 : 0); // 0: not known
 export const longestStretch = r => r.mode === 'rounds' ? (r.run_min || 0) * 60 : r.mode === 'steady' ? r.seconds || 0 : 0; // seconds without a walk break, 0: not known
 export const pace = r => r.km && runSeconds(r) ? runSeconds(r) / r.km : null;
+// How fast, as people say it: minutes per km for a run, km/h for the rest. Empty when it is not known.
+export const paceText = s => { const p = pace(s); return !p ? '' : s.kind === 'run' ? `${clock(p)} per km` : `${num(3600 / p)} km/h`; };
 export const worstPain = r => Math.max(r.pain ?? -1, r.pain_next ?? -1); // -1: not scored
 // How a session felt, in the order it is asked. The setting for it is in js/app.js.
 export const FELT = [['easy', 'Easy'], ['right', 'About right'], ['hard', 'Hard'], ['painful', 'Painful']];
@@ -36,11 +39,11 @@ export function lastWeeks(list, today, value, n = 12) {
 // The kinds in a list, most common first.
 export const kindsIn = list => { const n = {}; for (const s of list) n[s.kind] = (n[s.kind] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a]).map(kind => ({ kind, n: n[kind] })); };
 export function describe(s) {
-  const sec = runSeconds(s), n = setCount(s), p = pace(s), parts = [];
+  const sec = runSeconds(s), n = setCount(s), p = paceText(s), parts = [];
   if (s.mode === 'rounds' && s.run_min) { const r = `${num(s.run_min)} min run` + (s.walk_min ? `, ${num(s.walk_min)} min walk` : ''); parts.push(s.rounds ? `${s.rounds} x (${r})` : r); }
   else if (s.mode === 'steady' && sec) parts.push(`${clock(sec)} without a break`);
   else if (s.km && sec) parts.push(clock(sec));
-  if (p) parts.push(s.kind === 'run' ? `${clock(p)} per km` : `${num(3600 / p)} km/h`);
+  if (p) parts.push(p);
   if (n) parts.push(s.exercises.map(e => e.name).join(', '));
   if (s.instead) parts.push(`Counted as ${s.instead.title || typeOf(s.instead.kind).name}`);
   if (FELT_TEXT[s.felt]) parts.push(FELT_TEXT[s.felt]);
